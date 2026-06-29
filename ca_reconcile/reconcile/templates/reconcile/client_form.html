@@ -1,0 +1,74 @@
+{% extends 'reconcile/base.html' %}
+
+{% block title %}{{ title }} — Reconify{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper" style="min-height: auto; padding-top: 2rem;">
+    <div class="auth-card" style="max-width: 580px; text-align: left; padding: 2.5rem;">
+        <div class="auth-header" style="text-align: center; margin-bottom: 2rem;">
+            <h2>{{ title }}</h2>
+            <p>Define client settings for reconciliation matching rules.</p>
+        </div>
+        
+        <form method="post" novalidate>
+            {% csrf_token %}
+            
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger" style="font-size: 0.85rem; padding: 0.5rem 1rem;">
+                    {% for error in form.non_field_errors %}
+                        {{ error }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+            
+            <div class="form-group">
+                <label for="{{ form.name.id_for_label }}" class="form-label">Business Name / Trade Name</label>
+                {{ form.name }}
+                {% if form.name.errors %}
+                    <span style="color: var(--danger); font-size: 0.75rem;">{{ form.name.errors.0 }}</span>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="{{ form.gstin.id_for_label }}" class="form-label">Client GSTIN (15 characters)</label>
+                {{ form.gstin }}
+                <p style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.25rem;">
+                    Format: State Code (2 digits) + PAN (10 chars) + Entity Code (1 char) + Z (fixed) + Checksum (1 char).
+                </p>
+                {% if form.gstin.errors %}
+                    <span style="color: var(--danger); font-size: 0.75rem;">{{ form.gstin.errors.0 }}</span>
+                {% endif %}
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 1.5rem; align-items: flex-end;">
+                <div class="form-group">
+                    <label for="{{ form.threshold_limit.id_for_label }}" class="form-label">Amount Match Threshold (INR)</label>
+                    {{ form.threshold_limit }}
+                    <p style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.25rem;">
+                        Permitted mismatch tolerance. Default: ₹1.00.
+                    </p>
+                    {% if form.threshold_limit.errors %}
+                        <span style="color: var(--danger); font-size: 0.75rem;">{{ form.threshold_limit.errors.0 }}</span>
+                    {% endif %}
+                </div>
+                
+                <div class="form-check" style="margin-bottom: 2rem;">
+                    {{ form.fuzzy_matching_enabled }}
+                    <label for="{{ form.fuzzy_matching_enabled.id_for_label }}" style="color: var(--text-secondary); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; cursor: pointer;">
+                        Enable Fuzzy Match Pass
+                    </label>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                <button type="submit" class="btn btn-primary" style="flex: 1;">
+                    Save Client Settings
+                </button>
+                <a href="{% url 'clients_list' %}" class="btn btn-secondary" style="flex: 0.8;">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

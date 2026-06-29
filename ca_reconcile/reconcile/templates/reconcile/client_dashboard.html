@@ -1,0 +1,315 @@
+{% extends 'reconcile/base.html' %}
+
+{% block title %}{{ client.name }} Reconciliation Dashboard — Reconify{% endblock %}
+
+{% block content %}
+<!-- Back to list & header -->
+<div style="margin-bottom: 1.5rem;">
+    <a href="{% url 'clients_list' %}" style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        Back to Clients list
+    </a>
+</div>
+
+<div class="dashboard-header" style="margin-bottom: 2rem;">
+    <div class="dashboard-title-area">
+        <h1 style="display: flex; align-items: center; gap: 0.75rem;">
+            {{ client.name }}
+            <code style="font-size: 0.95rem; font-weight: normal; color: #a78bfa; background-color: rgba(167, 139, 250, 0.08); padding: 0.15rem 0.5rem; border-radius: 4px; border: 1px solid rgba(167, 139, 250, 0.2);">{{ client.gstin }}</code>
+        </h1>
+        <p style="margin-top: 0.25rem;">
+            Matching Rule: <strong>±₹{{ client.threshold_limit|stringformat:".2f" }}</strong> | 
+            Fuzzy Matching: <strong>{% if client.fuzzy_matching_enabled %}Enabled{% else %}Disabled{% endif %}</strong>
+        </p>
+    </div>
+    
+    <!-- Period Filter & Actions -->
+    <div style="display: inline-flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+        <form method="get" id="period-form" style="display: flex; align-items: center; gap: 0.5rem;">
+            <label for="period" class="form-label" style="margin-bottom: 0; white-space: nowrap;">Filing Period:</label>
+            <input type="month" name="period" id="period" class="form-control" value="{{ current_period }}" onchange="document.getElementById('period-form').submit()" style="width: 160px; padding: 0.5rem 0.75rem;">
+        </form>
+
+        {% if stats.total_books > 0 or stats.total_portal > 0 %}
+            <a href="{% url 'download_report' client.id %}?period={{ current_period }}" class="btn btn-primary" style="background: linear-gradient(135deg, #059669, #10b981);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Download Excel Report
+            </a>
+            <a href="{% url 'records_list' client.id %}?period={{ current_period }}" class="btn btn-secondary">
+                View Records
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Download Templates Card -->
+<div class="card" style="margin-bottom: 2rem; padding: 1.25rem 1.75rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h3 style="font-size: 1.1rem; color: var(--text-primary);">GST Reconciliation Test Templates</h3>
+            <p style="color: var(--text-secondary); font-size: 0.85rem;">Download sample Books & Portal formats pre-loaded with matching, mismatched, and cross-period invoice data.</p>
+        </div>
+        <div style="display: flex; gap: 0.75rem;">
+            <a href="{% url 'download_template' %}?type=BOOKS" class="btn btn-secondary btn-sm">
+                Download Books Template (.xlsx)
+            </a>
+            <a href="{% url 'download_template' %}?type=PORTAL" class="btn btn-secondary btn-sm">
+                Download GSTR-2B Template (.xlsx)
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Grid -->
+<div class="grid grid-4" style="margin-bottom: 2rem;">
+    <div class="card stat-card primary">
+        <span class="stat-label">Total Books Invoices</span>
+        <div class="stat-value">{{ stats.total_books }}</div>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Uploaded by CA for Client</span>
+    </div>
+    
+    <div class="card stat-card info">
+        <span class="stat-label">Total GSTR-2B Invoices</span>
+        <div class="stat-value">{{ stats.total_portal }}</div>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Downloaded from GST Portal</span>
+    </div>
+    
+    <div class="card stat-card success">
+        <span class="stat-label">Fully Matched</span>
+        <div class="stat-value">{{ stats.fully_matched }}</div>
+        <span style="font-size: 0.8rem; color: var(--success); font-weight: 500;">
+            ITC Claimable: ₹{{ stats.itc_claimable|stringformat:".2f" }}
+        </span>
+    </div>
+    
+    <div class="card stat-card warning">
+        <span class="stat-label">In Doubt Invoices</span>
+        <div class="stat-value">{{ stats.unmatched_books|add:stats.mismatched }}</div>
+        <span style="font-size: 0.8rem; color: var(--warning); font-weight: 500;">
+            In Doubt Value: ₹{{ stats.itc_in_doubt|stringformat:".2f" }}
+        </span>
+    </div>
+</div>
+
+<!-- Detailed Stats Row -->
+{% if stats.total_books > 0 or stats.total_portal > 0 %}
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-bottom: 2.5rem;">
+    <div class="card" style="padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between;">
+        <div>
+            <span style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600;">Partial Matches (Rounding)</span>
+            <div style="font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem;">{{ stats.partial_match }}</div>
+        </div>
+        <div class="badge badge-partial-match">Within Threshold</div>
+    </div>
+    
+    <div class="card" style="padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between;">
+        <div>
+            <span style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600;">Mismatched Invoices</span>
+            <div style="font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem;">{{ stats.mismatched }}</div>
+        </div>
+        <div class="badge badge-mismatched">Amount Conflict</div>
+    </div>
+
+    <div class="card" style="padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between;">
+        <div>
+            <span style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600;">Cross-Period Matches</span>
+            <div style="font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem;">{{ stats.cross_period_matches }}</div>
+        </div>
+        <div class="badge badge-fully-matched" style="background-color: var(--primary-light); color: white; border-color: transparent;">Late Filings Resolved</div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Upload & Job Monitor Grid -->
+<div class="upload-grid">
+    <!-- File Upload Section -->
+    <div class="card">
+        <h2 class="card-title" style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+            Upload Reconciliation Registers
+        </h2>
+        
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {% for error in form.non_field_errors %}
+                        {{ error }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+            
+            <div class="form-group">
+                <label for="{{ form.period.id_for_label }}" class="form-label">Target Period</label>
+                {{ form.period }}
+                {% if form.period.errors %}
+                    <span style="color: var(--danger); font-size: 0.75rem;">{{ form.period.errors.0 }}</span>
+                {% endif %}
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group">
+                    <label for="{{ form.books_file.id_for_label }}" class="form-label">Books (Purchase Register) File</label>
+                    {{ form.books_file }}
+                    {% if form.books_file.errors %}
+                        <span style="color: var(--danger); font-size: 0.75rem;">{{ form.books_file.errors.0 }}</span>
+                    {% endif %}
+                </div>
+                
+                <div class="form-group">
+                    <label for="{{ form.portal_file.id_for_label }}" class="form-label">Portal (GSTR-2B) File</label>
+                    {{ form.portal_file }}
+                    {% if form.portal_file.errors %}
+                        <span style="color: var(--danger); font-size: 0.75rem;">{{ form.portal_file.errors.0 }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="form-check" style="margin-top: 1rem;">
+                {{ form.is_reupload }}
+                <label for="{{ form.is_reupload.id_for_label }}" style="color: var(--text-secondary); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; cursor: pointer;">
+                    Is Re-upload / Correction File
+                </label>
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem;">
+                Upload & Process File
+            </button>
+        </form>
+    </div>
+    
+    <!-- Async Job Monitoring Section -->
+    <div class="card">
+        <h2 class="card-title" style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+            Filing Period Jobs ({{ current_period }})
+        </h2>
+        
+        {% if upload_jobs %}
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                {% for job in upload_jobs %}
+                    <div class="job-item" data-job-id="{{ job.id }}" data-status="{{ job.status }}" style="border: 1px solid var(--border); border-radius: 8px; padding: 1rem; background-color: var(--bg-dark);">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                            <div>
+                                <span style="font-weight: 600; font-size: 0.95rem;">
+                                    GST Reconciliation Audit Run
+                                </span>
+                                <div style="font-size: 0.75rem; color: var(--text-muted); font-family: monospace; margin-top: 0.15rem;">Job ID: {{ job.id }}</div>
+                            </div>
+                            
+                            <span class="badge badge-{% if job.status == 'PENDING' %}pending{% elif job.status == 'PROCESSING' %}processing{% elif job.status == 'COMPLETED' %}completed{% else %}failed{% endif %} status-text">
+                                {{ job.get_status_display }}
+                            </span>
+                        </div>
+                        
+                        <!-- Progress info -->
+                        <div class="progress-area" style="display: {% if job.status == 'PENDING' or job.status == 'PROCESSING' %}block{% else %}none{% endif %}; margin-top: 0.75rem;">
+                            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
+                                <span>Processing rows...</span>
+                                <span class="pct-text">In Queue</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill {% if job.status == 'PROCESSING' %}active{% endif %}"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Finished info -->
+                        <div class="completed-area" style="display: {% if job.status == 'COMPLETED' %}block{% else %}none{% endif %}; margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+                            <span style="display: block;">Books Rows Parsed: <strong>{{ job.books_rows_parsed }}</strong></span>
+                            <span style="display: block;">Portal Rows Parsed: <strong>{{ job.portal_rows_parsed }}</strong></span>
+                            <span style="display: block;">Matches Found: <strong style="color: var(--success);">{{ job.rows_matched }}</strong></span>
+                        </div>
+                        
+                        <!-- Error info -->
+                        <div class="error-area" style="display: {% if job.status == 'FAILED' %}block{% else %}none{% endif %}; margin-top: 0.5rem; font-size: 0.85rem; color: var(--danger); background-color: rgba(239, 68, 68, 0.05); padding: 0.5rem; border-radius: 4px; border: 1px solid rgba(239, 68, 68, 0.15);">
+                            Error: <span class="error-text">{{ job.error_message }}</span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted); font-size: 0.9rem;">
+                No upload jobs registered for this period yet.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Polling script for PENDING/PROCESSING upload jobs
+    document.addEventListener("DOMContentLoaded", function() {
+        const jobs = document.querySelectorAll('.job-item');
+        
+        jobs.forEach(jobElement => {
+            const jobId = jobElement.getAttribute('data-job-id');
+            let status = jobElement.getAttribute('data-status');
+            
+            if (status === 'PENDING' || status === 'PROCESSING') {
+                pollJobStatus(jobId, jobElement);
+            }
+        });
+        
+        function pollJobStatus(jobId, element) {
+            const statusText = element.querySelector('.status-text');
+            const progressArea = element.querySelector('.progress-area');
+            const pctText = element.querySelector('.pct-text');
+            const progressBarFill = element.querySelector('.progress-bar-fill');
+            const completedArea = element.querySelector('.completed-area');
+            const errorArea = element.querySelector('.error-area');
+            const errorText = element.querySelector('.error-text');
+            
+            const interval = setInterval(() => {
+                fetch(`/jobs/${jobId}/status/`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'PROCESSING') {
+                            statusText.textContent = "Processing";
+                            statusText.className = "badge badge-processing status-text";
+                            progressBarFill.classList.add('active');
+                            progressBarFill.style.width = "75%"; // simulated loading width
+                            pctText.textContent = "Reconciling Ledger";
+                            progressArea.style.display = "block";
+                        } else if (data.status === 'COMPLETED') {
+                            clearInterval(interval);
+                            statusText.textContent = "Completed";
+                            statusText.className = "badge badge-completed status-text";
+                            progressArea.style.display = "none";
+                            
+                            // Show completions
+                            completedArea.style.display = "block";
+                            completedArea.innerHTML = `
+                                <span style="display: block;">Books Rows Parsed: <strong>${data.books_rows_parsed}</strong></span>
+                                <span style="display: block;">Portal Rows Parsed: <strong>${data.portal_rows_parsed}</strong></span>
+                                <span style="display: block;">Matches Found: <strong style="color: var(--success);">${data.rows_matched}</strong></span>
+                            `;
+                            
+                            // Reload page to update dashboard metrics
+                            setTimeout(() => {
+                                window.location.reload();
+                            }, 1500);
+                            
+                        } else if (data.status === 'FAILED') {
+                            clearInterval(interval);
+                            statusText.textContent = "Failed";
+                            statusText.className = "badge badge-failed status-text";
+                            progressArea.style.display = "none";
+                            
+                            errorArea.style.display = "block";
+                            errorText.textContent = data.error_message || "Unknown error";
+                        }
+                    })
+                    .catch(err => {
+                        console.error("Polling error for job", jobId, err);
+                    });
+            }, 2000); // Poll every 2 seconds
+        }
+    });
+</script>
+{% endblock %}
